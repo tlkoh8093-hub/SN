@@ -636,7 +636,7 @@ function TeacherView({
       <div className="dashboard-head">
         <div>
           <p className="eyebrow">학급 관리</p>
-          <h1>5학년 2반 대시보드</h1>
+          <h1>6학년 1반 대시보드</h1>
           <p className="subtitle">
             오늘 우리 반의 배움을 확인하고 다음 수업을 준비해요.
           </p>
