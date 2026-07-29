@@ -45,5 +45,4 @@ next-env.d.ts
 /tmp/
 /.pnpm-store/
 /dist/
-/build/
 *.tsbuildinfo
