@@ -187,7 +187,25 @@ export default function Home() {
 
   async function submitEntry(entry: Entry) {
     setEntries((old) => [entry, ...old]);
-    if (!supabase) return;
+    const session = sessions.find((item) => item.id === entry.sessionId);
+    if (session) {
+      const { error: sessionError } = await supabase
+        .from("learning_sessions")
+        .upsert(
+          {
+            id: session.id,
+            subject: session.subject,
+            unit: session.unit,
+            date: session.date,
+            active: session.active,
+          },
+          { onConflict: "id" },
+        );
+      if (sessionError) {
+        setSyncStatus("error");
+        return;
+      }
+    }
     const { error } = await supabase.from("learning_entries").insert({
       id: entry.id,
       session_id: entry.sessionId,
@@ -207,7 +225,6 @@ export default function Home() {
           : item,
       ),
     );
-    if (!supabase) return;
     const { error: resetError } = await supabase
       .from("learning_sessions")
       .update({ active: false })
@@ -227,7 +244,6 @@ export default function Home() {
         item.subject === session.subject ? { ...item, active: false } : item,
       ),
     ]);
-    if (!supabase) return;
     const { error: resetError } = await supabase
       .from("learning_sessions")
       .update({ active: false })

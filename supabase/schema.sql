@@ -20,6 +20,12 @@ create table if not exists public.learning_entries (
 alter table public.learning_sessions enable row level security;
 alter table public.learning_entries enable row level security;
 
+drop policy if exists "public can read learning sessions" on public.learning_sessions;
+drop policy if exists "public can insert learning sessions" on public.learning_sessions;
+drop policy if exists "public can update learning sessions" on public.learning_sessions;
+drop policy if exists "public can read learning entries" on public.learning_entries;
+drop policy if exists "public can insert learning entries" on public.learning_entries;
+
 create policy "public can read learning sessions"
   on public.learning_sessions for select to anon using (true);
 create policy "public can insert learning sessions"
@@ -33,3 +39,17 @@ create policy "public can insert learning entries"
   on public.learning_entries for insert to anon with check (true);
 
 create index if not exists learning_entries_session_id_idx on public.learning_entries(session_id);
+
+insert into public.learning_sessions (id, subject, unit, date, active)
+values
+  ('s1', '수학', '분수의 나눗셈', current_date, true),
+  ('s2', '국어', '주장과 근거', current_date, true),
+  ('s3', '과학', '우리 몸의 구조와 기능', current_date, true),
+  ('s4', '사회', '우리 국토의 모습', current_date, true),
+  ('s5', '영어', 'What Do You Do on Weekends?', current_date, true)
+on conflict (id) do update
+set
+  subject = excluded.subject,
+  unit = excluded.unit,
+  date = excluded.date,
+  active = excluded.active;
