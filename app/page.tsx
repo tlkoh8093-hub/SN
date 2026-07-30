@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import * as XLSX from "xlsx";
 import {
   supabase,
   type SupabaseEntryRow,
@@ -598,8 +599,9 @@ function TeacherView({
   onChangePin: (pin: string) => void;
   onLogout: () => void;
 }) {
+  const teacherSubjects = ["전체 과목", ...subjects];
   const [tab, setTab] = useState<"overview" | "heatmap">("overview");
-  const [subject, setSubject] = useState(subjects[0]);
+  const [subject, setSubject] = useState(teacherSubjects[0]);
   const [showForm, setShowForm] = useState(false);
   const [showPinForm, setShowPinForm] = useState(false);
   const [unit, setUnit] = useState("");
@@ -609,11 +611,16 @@ function TeacherView({
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
   const [pinMessage, setPinMessage] = useState("");
-  const current =
-    sessions.find(
-      (session) => session.active && session.subject === subject,
-    ) || sessions.find((session) => session.subject === subject);
-  const subjectEntries = entries.filter((entry) => entry.subject === subject);
+  const currentSubject = subject === "전체 과목" ? "" : subject;
+  const current = currentSubject
+    ? sessions.find(
+        (session) =>
+          session.active && session.subject === currentSubject,
+      ) || sessions.find((session) => session.subject === currentSubject)
+    : undefined;
+  const subjectEntries = currentSubject
+    ? entries.filter((entry) => entry.subject === currentSubject)
+    : entries;
   const availableUnits = Array.from(
     new Set(subjectEntries.map((entry) => entry.unit).filter(Boolean)),
   ).sort();
@@ -637,16 +644,79 @@ function TeacherView({
   );
 
   function createSession() {
-    if (!unit.trim()) return;
+    if (!unit.trim() || !currentSubject) return;
     void onAdd({
       id: crypto.randomUUID(),
-      subject,
+      subject: currentSubject,
       unit: unit.trim(),
       date: today,
       active: true,
     });
     setUnit("");
     setShowForm(false);
+  }
+
+  function downloadRecords() {
+    const sortedEntries = [...currentEntries].sort(
+      (left, right) =>
+        left.student.localeCompare(right.student, "ko-KR") ||
+        (left.recordedDate || "").localeCompare(right.recordedDate || "") ||
+        (left.recordedAt || "").localeCompare(right.recordedAt || ""),
+    );
+    const levelLabels: Record<Level, string> = {
+      understood: "이해함",
+      unsure: "애매함",
+      needHelp: "모름",
+    };
+    const overviewRows = sortedEntries.map((entry) => ({
+      "학생 이름": entry.student,
+      과목: entry.subject,
+      "단원(학습문제)": entry.unit,
+      날짜: entry.recordedDate,
+      "3줄 요약 내용": entry.summary,
+      이해도: levelLabels[entry.level],
+    }));
+    const students = Array.from(
+      new Set(sortedEntries.map((entry) => entry.student)),
+    ).sort((left, right) => left.localeCompare(right, "ko-KR"));
+    const units = Array.from(
+      new Set(sortedEntries.map((entry) => entry.unit).filter(Boolean)),
+    ).sort((left, right) => left.localeCompare(right, "ko-KR"));
+    const heatmapRows = students.map((student) => {
+      const row: Record<string, string> = { "학생 이름": student };
+      units.forEach((unitName) => {
+        const record = sortedEntries.find(
+          (entry) => entry.student === student && entry.unit === unitName,
+        );
+        row[unitName] = record ? levelLabels[record.level] : "";
+      });
+      return row;
+    });
+    const workbook = XLSX.utils.book_new();
+    const overviewSheet = XLSX.utils.json_to_sheet(overviewRows);
+    const heatmapSheet = XLSX.utils.json_to_sheet(heatmapRows);
+    overviewSheet["!cols"] = [
+      { wch: 14 },
+      { wch: 12 },
+      { wch: 24 },
+      { wch: 14 },
+      { wch: 48 },
+      { wch: 12 },
+    ];
+    heatmapSheet["!cols"] = [
+      { wch: 14 },
+      ...units.map(() => ({ wch: 22 })),
+    ];
+    XLSX.utils.book_append_sheet(workbook, overviewSheet, "오늘의 정리");
+    XLSX.utils.book_append_sheet(workbook, heatmapSheet, "단원별 이해도");
+    const downloadDate = new Date()
+      .toISOString()
+      .slice(0, 10)
+      .replaceAll("-", "");
+    XLSX.writeFile(
+      workbook,
+      `배움기록6학년1반다운로드${downloadDate}.xlsx`,
+    );
   }
 
   function updatePin() {
@@ -743,17 +813,20 @@ function TeacherView({
           value={subject}
           onChange={(event) => setSubject(event.target.value)}
         >
-          {subjects.map((item) => (
+          {teacherSubjects.map((item) => (
             <option key={item}>{item}</option>
           ))}
         </select>
         <button
           className="outline"
+          disabled={!currentSubject}
           onClick={() => setShowForm((value) => !value)}
         >
           ＋ 수업 단원 지정
         </button>
-        <button className="outline muted">↧ 기록 다운로드</button>
+        <button className="outline muted" onClick={downloadRecords}>
+          ↧ 기록 다운로드
+        </button>
       </div>
 
       <div className="history-filters">
