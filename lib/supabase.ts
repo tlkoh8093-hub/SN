@@ -21,7 +21,11 @@ export type SupabaseEntryRow = {
   id: string;
   session_id: string;
   student: string;
+  subject: string;
+  unit: string;
   summary: string;
   level: "understood" | "unsure" | "needHelp";
+  recorded_date: string;
+  recorded_at: string;
   submitted_at: string;
 };

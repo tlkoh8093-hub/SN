@@ -11,11 +11,29 @@ create table if not exists public.learning_entries (
   id text primary key,
   session_id text not null references public.learning_sessions(id) on delete cascade,
   student text not null,
+  subject text,
+  unit text,
   summary text not null,
   level text not null check (level in ('understood', 'unsure', 'needHelp')),
+  recorded_date date,
+  recorded_at timestamptz,
   submitted_at text not null,
   created_at timestamptz not null default now()
 );
+
+alter table public.learning_entries add column if not exists subject text;
+alter table public.learning_entries add column if not exists unit text;
+alter table public.learning_entries add column if not exists recorded_date date;
+alter table public.learning_entries add column if not exists recorded_at timestamptz;
+
+update public.learning_entries as entry
+set
+  subject = coalesce(entry.subject, session.subject),
+  unit = coalesce(entry.unit, session.unit),
+  recorded_date = coalesce(entry.recorded_date, session.date),
+  recorded_at = coalesce(entry.recorded_at, entry.created_at)
+from public.learning_sessions as session
+where entry.session_id = session.id;
 
 alter table public.learning_sessions enable row level security;
 alter table public.learning_entries enable row level security;
@@ -39,6 +57,9 @@ create policy "public can insert learning entries"
   on public.learning_entries for insert to anon with check (true);
 
 create index if not exists learning_entries_session_id_idx on public.learning_entries(session_id);
+create index if not exists learning_entries_subject_date_idx
+  on public.learning_entries(subject, recorded_date);
+create index if not exists learning_entries_unit_idx on public.learning_entries(unit);
 
 insert into public.learning_sessions (id, subject, unit, date, active)
 values

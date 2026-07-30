@@ -19,8 +19,12 @@ type Entry = {
   id: string;
   sessionId: string;
   student: string;
+  subject: string;
+  unit: string;
   summary: string;
   level: Level;
+  recordedDate: string;
+  recordedAt: string;
   submittedAt: string;
 };
 
@@ -77,27 +81,39 @@ const initialEntries: Entry[] = [
     id: "e1",
     sessionId: "s1",
     student: "민준",
+    subject: "수학",
+    unit: "분수의 나눗셈",
     summary:
       "분수 나눗셈은 역수를 곱하면 된다.\n약분하는 방법을 배웠다.\n문제를 풀 때 단위를 확인해야 한다.",
     level: "understood",
+    recordedDate: today,
+    recordedAt: `${today}T14:58:00+09:00`,
     submittedAt: "14:58",
   },
   {
     id: "e2",
     sessionId: "s1",
     student: "지우",
+    subject: "수학",
+    unit: "분수의 나눗셈",
     summary:
       "역수 개념이 헷갈렸다.\n분모와 분자를 바꾸는 것은 알겠다.\n큰 수 문제는 조금 더 연습하고 싶다.",
     level: "unsure",
+    recordedDate: today,
+    recordedAt: `${today}T14:59:00+09:00`,
     submittedAt: "14:59",
   },
   {
     id: "e3",
     sessionId: "s1",
     student: "서연",
+    subject: "수학",
+    unit: "분수의 나눗셈",
     summary:
       "문제를 풀 때 계산 순서를 배웠다.\n약분은 할 수 있다.\n응용 문제는 도움이 필요하다.",
     level: "needHelp",
+    recordedDate: today,
+    recordedAt: `${today}T15:00:00+09:00`,
     submittedAt: "15:00",
   },
 ];
@@ -126,8 +142,12 @@ function toEntry(row: SupabaseEntryRow): Entry {
     id: row.id,
     sessionId: row.session_id,
     student: row.student,
+    subject: row.subject,
+    unit: row.unit,
     summary: row.summary,
     level: row.level,
+    recordedDate: row.recorded_date,
+    recordedAt: row.recorded_at,
     submittedAt: row.submitted_at,
   };
 }
@@ -153,9 +173,11 @@ export default function Home() {
         .from("learning_sessions")
         .select("id, subject, unit, date, active")
         .order("created_at", { ascending: false }),
-      supabase
+    supabase
         .from("learning_entries")
-        .select("id, session_id, student, summary, level, submitted_at")
+        .select(
+          "id, session_id, student, subject, unit, summary, level, recorded_date, recorded_at, submitted_at",
+        )
         .order("created_at", { ascending: false }),
     ])
       .then(([sessionResult, entryResult]) => {
@@ -210,8 +232,12 @@ export default function Home() {
       id: entry.id,
       session_id: entry.sessionId,
       student: entry.student,
+      subject: entry.subject,
+      unit: entry.unit,
       summary: entry.summary,
       level: entry.level,
+      recorded_date: entry.recordedDate,
+      recorded_at: entry.recordedAt,
       submitted_at: entry.submittedAt,
     });
     if (error) setSyncStatus("error");
@@ -358,8 +384,12 @@ function StudentView({
       id: crypto.randomUUID(),
       sessionId: activeSession.id,
       student: student.trim(),
+      subject: activeSession.subject,
+      unit: activeSession.unit,
       summary: summary.trim(),
       level,
+      recordedDate: today,
+      recordedAt: new Date().toISOString(),
       submittedAt: new Date().toLocaleTimeString("ko-KR", {
         hour: "2-digit",
         minute: "2-digit",
@@ -573,6 +603,8 @@ function TeacherView({
   const [showForm, setShowForm] = useState(false);
   const [showPinForm, setShowPinForm] = useState(false);
   const [unit, setUnit] = useState("");
+  const [entryUnit, setEntryUnit] = useState("");
+  const [entryDate, setEntryDate] = useState("");
   const [currentPin, setCurrentPin] = useState("");
   const [newPin, setNewPin] = useState("");
   const [confirmPin, setConfirmPin] = useState("");
@@ -581,8 +613,14 @@ function TeacherView({
     sessions.find(
       (session) => session.active && session.subject === subject,
     ) || sessions.find((session) => session.subject === subject);
-  const currentEntries = entries.filter(
-    (entry) => entry.sessionId === current?.id,
+  const subjectEntries = entries.filter((entry) => entry.subject === subject);
+  const availableUnits = Array.from(
+    new Set(subjectEntries.map((entry) => entry.unit).filter(Boolean)),
+  ).sort();
+  const currentEntries = subjectEntries.filter(
+    (entry) =>
+      (!entryUnit || entry.unit === entryUnit) &&
+      (!entryDate || entry.recordedDate === entryDate),
   );
   const counts = useMemo(
     () => ({
@@ -718,6 +756,39 @@ function TeacherView({
         <button className="outline muted">↧ 기록 다운로드</button>
       </div>
 
+      <div className="history-filters">
+        <span>기록 조회</span>
+        <select
+          value={entryUnit}
+          onChange={(event) => setEntryUnit(event.target.value)}
+          aria-label="학습문제 필터"
+        >
+          <option value="">전체 학습문제</option>
+          {availableUnits.map((item) => (
+            <option key={item} value={item}>
+              {item}
+            </option>
+          ))}
+        </select>
+        <input
+          type="date"
+          value={entryDate}
+          onChange={(event) => setEntryDate(event.target.value)}
+          aria-label="기록 날짜 필터"
+        />
+        {(entryUnit || entryDate) && (
+          <button
+            className="text-button"
+            onClick={() => {
+              setEntryUnit("");
+              setEntryDate("");
+            }}
+          >
+            필터 초기화
+          </button>
+        )}
+      </div>
+
       {showForm && (
         <div className="session-form">
           <div>
@@ -806,22 +877,24 @@ function TeacherView({
                   </span>
                 </div>
                 <p>{entry.summary}</p>
-                <small>{entry.submittedAt} 제출</small>
+                <div className="entry-meta">
+                  <span>{entry.unit || "학습문제 미지정"}</span>
+                  <small>
+                    {entry.recordedDate} {entry.submittedAt} 제출
+                  </small>
+                </div>
               </article>
             ))}
           </div>
         </>
       ) : (
-        <Heatmap
-          entries={currentEntries}
-          unit={current?.unit || "단원"}
-        />
+        <Heatmap entries={currentEntries} />
       )}
     </section>
   );
 }
 
-function Heatmap({ entries, unit }: { entries: Entry[]; unit: string }) {
+function Heatmap({ entries }: { entries: Entry[] }) {
   return (
     <div className="heatmap-card">
       <div className="heatmap-title">
@@ -840,13 +913,17 @@ function Heatmap({ entries, unit }: { entries: Entry[]; unit: string }) {
           <thead>
             <tr>
               <th>학생</th>
-              <th>{unit}</th>
+              <th>학습문제</th>
+              <th>날짜</th>
+              <th>이해도</th>
             </tr>
           </thead>
           <tbody>
             {entries.map((entry) => (
               <tr key={entry.id}>
                 <td>{entry.student}</td>
+                <td>{entry.unit || "학습문제 미지정"}</td>
+                <td>{entry.recordedDate}</td>
                 <td>
                   <span
                     className={`heat-cell ${
