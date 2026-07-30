@@ -679,16 +679,22 @@ function TeacherView({
     const students = Array.from(
       new Set(sortedEntries.map((entry) => entry.student)),
     ).sort((left, right) => left.localeCompare(right, "ko-KR"));
-    const units = Array.from(
-      new Set(sortedEntries.map((entry) => entry.unit).filter(Boolean)),
+    const unitColumns = Array.from(
+      new Set(
+        sortedEntries
+          .filter((entry) => entry.unit)
+          .map((entry) => `${entry.subject} - ${entry.unit}`),
+      ),
     ).sort((left, right) => left.localeCompare(right, "ko-KR"));
     const heatmapRows = students.map((student) => {
       const row: Record<string, string> = { "학생 이름": student };
-      units.forEach((unitName) => {
+      unitColumns.forEach((unitColumn) => {
         const record = sortedEntries.find(
-          (entry) => entry.student === student && entry.unit === unitName,
+          (entry) =>
+            entry.student === student &&
+            `${entry.subject} - ${entry.unit}` === unitColumn,
         );
-        row[unitName] = record ? levelLabels[record.level] : "";
+        row[unitColumn] = record ? levelLabels[record.level] : "";
       });
       return row;
     });
@@ -705,7 +711,7 @@ function TeacherView({
     ];
     heatmapSheet["!cols"] = [
       { wch: 14 },
-      ...units.map(() => ({ wch: 22 })),
+      ...unitColumns.map(() => ({ wch: 30 })),
     ];
     XLSX.utils.book_append_sheet(workbook, overviewSheet, "오늘의 정리");
     XLSX.utils.book_append_sheet(workbook, heatmapSheet, "단원별 이해도");
