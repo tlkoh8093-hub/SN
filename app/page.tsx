@@ -659,8 +659,10 @@ function TeacherView({
   function downloadRecords() {
     const sortedEntries = [...currentEntries].sort(
       (left, right) =>
-        left.student.localeCompare(right.student, "ko-KR") ||
         (left.recordedDate || "").localeCompare(right.recordedDate || "") ||
+        left.subject.localeCompare(right.subject, "ko-KR") ||
+        left.unit.localeCompare(right.unit, "ko-KR") ||
+        left.student.localeCompare(right.student, "ko-KR") ||
         (left.recordedAt || "").localeCompare(right.recordedAt || ""),
     );
     const levelLabels: Record<Level, string> = {
@@ -669,10 +671,10 @@ function TeacherView({
       needHelp: "모름",
     };
     const overviewRows = sortedEntries.map((entry) => ({
-      "학생 이름": entry.student,
+      날짜: entry.recordedDate,
       과목: entry.subject,
       "단원(학습문제)": entry.unit,
-      날짜: entry.recordedDate,
+      "학생 이름": entry.student,
       "3줄 요약 내용": entry.summary,
       이해도: levelLabels[entry.level],
     }));
